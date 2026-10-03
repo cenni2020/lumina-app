@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "508906798018",
+    "project_id": "appconsumo-6fff1",
+    "storage_bucket": "appconsumo-6fff1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:508906798018:android:6884da3a43d5bfb1baf45b",
+        "android_client_info": {
+          "package_name": "com.example.app_consumo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBytCu19-8J2p3nctpNQdQgwIC38fQQAzM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
