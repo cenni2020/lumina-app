@@ -280,6 +280,21 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
       if (e.code == 'email-already-in-use') {
         mensaje = 'El correo ya está registrado';
       }
+      if (e.code == 'invalid-email') {
+        mensaje = 'El correo electrónico no es válido';
+      }
+      if (e.code == 'operation-not-allowed') {
+        mensaje = 'El registro con correo y contraseña no está habilitado';
+      }
+      if (e.code == 'network-request-failed') {
+        mensaje = 'No se pudo conectar. Revisa tu conexión a internet';
+      }
+      if (e.code == 'too-many-requests') {
+        mensaje = 'Demasiados intentos. Inténtalo de nuevo más tarde';
+      }
+      if (mensaje == 'Error al registrar usuario') {
+        mensaje = 'Error al registrar usuario (${e.code})';
+      }
       _mostrarSnackBar(mensaje);
     } finally {
       if (mounted) setState(() => _cargando = false);
