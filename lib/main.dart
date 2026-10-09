@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const MiAppConsumo());
 }
 
@@ -259,11 +258,8 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
     setState(() => _cargando = true);
 
     try {
-      UserCredential userCred =
-          await FirebaseAuth.instance.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+      UserCredential userCred = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email, password: password);
 
       // Crear documento del usuario en Firestore
       if (userCred.user != null) {
@@ -271,10 +267,10 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
             .collection('usuarios')
             .doc(userCred.user!.uid)
             .set({
-          'nombre': nombre,
-          'email': email,
-          'fechaCreacion': Timestamp.now(),
-        });
+              'nombre': nombre,
+              'email': email,
+              'fechaCreacion': Timestamp.now(),
+            });
       }
 
       if (mounted) Navigator.pop(context);
@@ -383,9 +379,9 @@ class _PantallaConsumoState extends State<PantallaConsumo> {
     final String conceptoText = _conceptoController.text.trim();
 
     if (montoText.isEmpty || double.tryParse(montoText) == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa un monto válido')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Ingresa un monto válido')));
       return;
     }
 
@@ -396,13 +392,13 @@ class _PantallaConsumoState extends State<PantallaConsumo> {
     // Guardar consumos dentro de la colección individual del usuario
     await _firestore
         .collection('usuarios')
-        .doc(_usuarioActual!.uid)
+        .doc(_usuarioActual.uid)
         .collection('consumos')
         .add({
-      'monto': monto,
-      'concepto': conceptoText.isEmpty ? 'General' : conceptoText,
-      'fecha': Timestamp.now(),
-    });
+          'monto': monto,
+          'concepto': conceptoText.isEmpty ? 'General' : conceptoText,
+          'fecha': Timestamp.now(),
+        });
 
     _montoController.clear();
     _conceptoController.clear();
@@ -424,7 +420,7 @@ class _PantallaConsumoState extends State<PantallaConsumo> {
             icon: const Icon(Icons.logout),
             tooltip: 'Cerrar Sesión',
             onPressed: () => FirebaseAuth.instance.signOut(),
-          )
+          ),
         ],
       ),
       body: Padding(
@@ -446,14 +442,14 @@ class _PantallaConsumoState extends State<PantallaConsumo> {
                         color: AppTheme.smalt,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     TextField(
                       controller: _montoController,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
                       decoration: const InputDecoration(
-                        labelText: 'Monto ($)',
+                        labelText: 'Monto (\$)',
                         fillColor: Colors.white,
                         filled: true,
                         border: OutlineInputBorder(),
@@ -490,11 +486,11 @@ class _PantallaConsumoState extends State<PantallaConsumo> {
                 stream: _usuarioActual == null
                     ? null
                     : _firestore
-                        .collection('usuarios')
-                        .doc(_usuarioActual!.uid)
-                        .collection('consumos')
-                        .orderBy('fecha', descending: true)
-                        .snapshots(),
+                          .collection('usuarios')
+                          .doc(_usuarioActual.uid)
+                          .collection('consumos')
+                          .orderBy('fecha', descending: true)
+                          .snapshots(),
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Center(child: Text('Error: ${snapshot.error}'));
@@ -549,4 +545,3 @@ class _PantallaConsumoState extends State<PantallaConsumo> {
     );
   }
 }
-
