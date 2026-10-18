@@ -378,7 +378,7 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
 }
 
 // -----------------------------------------------------------------------------
-// PANTALLA PRINCIPAL CON NAVEGACIÓN INFERIOR Y DRAWER LATERAL IZQUIERDO
+// PANTALLA PRINCIPAL (SCAFFOLD GLOBAL CON DRAWER Y APPBAR DINÁMICA)
 // -----------------------------------------------------------------------------
 class PantallaPrincipal extends StatefulWidget {
   const PantallaPrincipal({super.key});
@@ -396,11 +396,30 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
     const TabDispositivos(),
   ];
 
+  final List<String> _titulos = [
+    'LUMINA - Inicio',
+    'LUMINA - Registro y Consumos',
+    'LUMINA - Listado de Dispositivos',
+  ];
+
   @override
   Widget build(BuildContext context) {
     final User? user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
+      appBar: AppBar(
+        title: Text(_titulos[_currentIndex]),
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: const CircleAvatar(
+              backgroundColor: AppTheme.morningDew,
+              child: Icon(Icons.person, color: AppTheme.smalt),
+            ),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            tooltip: 'Menú de Usuario',
+          ),
+        ),
+      ),
       drawer: Drawer(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -661,9 +680,9 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Seleccionar Tema'),
-        content: Column(
+        content: const Column(
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             ListTile(title: Text('Blanco (Claro)')),
             ListTile(title: Text('Oscuro')),
             ListTile(title: Text('Igual que el sistema')),
@@ -684,9 +703,9 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Preferencia de Red'),
-        content: Column(
+        content: const Column(
           mainAxisSize: MainAxisSize.min,
-          children: const [
+          children: [
             ListTile(title: Text('Solo Wi-Fi')),
             ListTile(title: Text('Datos móviles y Wi-Fi')),
           ],
@@ -706,11 +725,11 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Acerca de esta app'),
-        content: SingleChildScrollView(
+        content: const SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: const [
+            children: [
               Text(
                 'Acerca de esta app:',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -750,7 +769,7 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
 }
 
 // -----------------------------------------------------------------------------
-// TAB 1: INICIO
+// TAB 1: INICIO (Sin Scaffold interno)
 // -----------------------------------------------------------------------------
 class TabInicio extends StatelessWidget {
   const TabInicio({super.key});
@@ -759,200 +778,183 @@ class TabInicio extends StatelessWidget {
   Widget build(BuildContext context) {
     final User? usuario = FirebaseAuth.instance.currentUser;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('LUMINA - Inicio'),
-        leading: Builder(
-          builder: (context) => IconButton(
-            icon: const CircleAvatar(
-              backgroundColor: AppTheme.morningDew,
-              child: Icon(Icons.person, color: AppTheme.smalt),
-            ),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            tooltip: 'Menú de Usuario',
-          ),
-        ),
-      ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: usuario == null
-            ? null
-            : FirebaseFirestore.instance
-                  .collection('usuarios')
-                  .doc(usuario.uid)
-                  .collection('consumos')
-                  .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+    return StreamBuilder<QuerySnapshot>(
+      stream: usuario == null
+          ? null
+          : FirebaseFirestore.instance
+                .collection('usuarios')
+                .doc(usuario.uid)
+                .collection('consumos')
+                .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-          final docs = snapshot.data?.docs ?? [];
-          double totalKWh = 0;
-          double totalCosto = 0;
+        final docs = snapshot.data?.docs ?? [];
+        double totalKWh = 0;
+        double totalCosto = 0;
 
-          for (var doc in docs) {
-            final data = doc.data() as Map<String, dynamic>;
-            totalKWh += (data['kwh'] ?? 0.0).toDouble();
-            totalCosto += (data['costoEstimado'] ?? 0.0).toDouble();
-          }
+        for (var doc in docs) {
+          final data = doc.data() as Map<String, dynamic>;
+          totalKWh += (data['kwh'] ?? 0.0).toDouble();
+          totalCosto += (data['costoEstimado'] ?? 0.0).toDouble();
+        }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Card(
-                  elevation: 4,
-                  color: AppTheme.smalt,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20.0),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.bolt,
-                          size: 50,
-                          color: AppTheme.pearGreen,
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Resumen General del Mes',
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 16,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                '${totalKWh.toStringAsFixed(2)} kWh',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                'Est. \$${totalCosto.toStringAsFixed(2)} MXN',
-                                style: const TextStyle(
-                                  color: AppTheme.pearGreen,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(16.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Card(
+                elevation: 4,
+                color: AppTheme.smalt,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                const SizedBox(height: 24),
-                const Text(
-                  'Consumo General Simplificado',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.smalt,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  height: 250,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.celestialBlue),
-                  ),
-                  child: docs.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'No hay consumos registrados para mostrar gráficos.',
-                            style: TextStyle(color: Colors.grey),
-                          ),
-                        )
-                      : BarChart(
-                          BarChartData(
-                            borderData: FlBorderData(show: false),
-                            titlesData: FlTitlesData(
-                              topTitles: const AxisTitles(
-                                sideTitles: SideTitles(showTitles: false),
-                              ),
-                              rightTitles: const AxisTitles(
-                                sideTitles: SideTitles(showTitles: false),
-                              ),
-                              leftTitles: AxisTitles(
-                                sideTitles: SideTitles(
-                                  showTitles: true,
-                                  reservedSize: 40,
-                                ),
-                              ),
-                              bottomTitles: AxisTitles(
-                                sideTitles: SideTitles(
-                                  showTitles: true,
-                                  getTitlesWidget: (value, meta) {
-                                    int index = value.toInt();
-                                    if (index >= 0 && index < docs.length) {
-                                      final data =
-                                          docs[index].data()
-                                              as Map<String, dynamic>;
-                                      String disp =
-                                          data['dispositivo'] ?? 'Aparato';
-                                      if (disp.length > 5) {
-                                        disp = '${disp.substring(0, 4)}.';
-                                      }
-                                      return Padding(
-                                        padding: const EdgeInsets.only(
-                                          top: 8.0,
-                                        ),
-                                        child: Text(
-                                          disp,
-                                          style: const TextStyle(fontSize: 10),
-                                        ),
-                                      );
-                                    }
-                                    return const Text('');
-                                  },
-                                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.bolt,
+                        size: 50,
+                        color: AppTheme.pearGreen,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Resumen General del Mes',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 16,
                               ),
                             ),
-                            barGroups: docs.asMap().entries.map((entry) {
-                              int index = entry.key;
-                              var data =
-                                  entry.value.data() as Map<String, dynamic>;
-                              double kwh = (data['kwh'] ?? 0.0).toDouble();
-                              return BarChartGroupData(
-                                x: index,
-                                barRods: [
-                                  BarChartRodData(
-                                    toY: kwh,
-                                    color: AppTheme.havelsock,
-                                    width: 14,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ],
-                              );
-                            }).toList(),
-                          ),
+                            const SizedBox(height: 5),
+                            Text(
+                              '${totalKWh.toStringAsFixed(2)} kWh',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              'Est. \$${totalCosto.toStringAsFixed(2)} MXN',
+                              style: const TextStyle(
+                                color: AppTheme.pearGreen,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                'Consumo General Simplificado',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.smalt,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                height: 250,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppTheme.celestialBlue),
+                ),
+                child: docs.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No hay consumos registrados para mostrar gráficos.',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      )
+                    : BarChart(
+                        BarChartData(
+                          borderData: FlBorderData(show: false),
+                          titlesData: FlTitlesData(
+                            topTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            rightTitles: const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                            leftTitles: AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                reservedSize: 40,
+                              ),
+                            ),
+                            bottomTitles: AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                getTitlesWidget: (value, meta) {
+                                  int index = value.toInt();
+                                  if (index >= 0 && index < docs.length) {
+                                    final data =
+                                        docs[index].data()
+                                            as Map<String, dynamic>;
+                                    String disp =
+                                        data['dispositivo'] ?? 'Aparato';
+                                    if (disp.length > 5) {
+                                      disp = '${disp.substring(0, 4)}.';
+                                    }
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 8.0),
+                                      child: Text(
+                                        disp,
+                                        style: const TextStyle(fontSize: 10),
+                                      ),
+                                    );
+                                  }
+                                  return const Text('');
+                                },
+                              ),
+                            ),
+                          ),
+                          barGroups: docs.asMap().entries.map((entry) {
+                            int index = entry.key;
+                            var data =
+                                entry.value.data() as Map<String, dynamic>;
+                            double kwh = (data['kwh'] ?? 0.0).toDouble();
+                            return BarChartGroupData(
+                              x: index,
+                              barRods: [
+                                BarChartRodData(
+                                  toY: kwh,
+                                  color: AppTheme.havelsock,
+                                  width: 14,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                              ],
+                            );
+                          }).toList(),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
 
 // -----------------------------------------------------------------------------
-// TAB 2: CONSUMOS
+// TAB 2: CONSUMOS (Sin Scaffold interno)
 // -----------------------------------------------------------------------------
 class TabConsumos extends StatefulWidget {
   const TabConsumos({super.key});
@@ -1039,391 +1041,371 @@ class _TabConsumosState extends State<TabConsumos> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('LUMINA - Registro y Consumos'),
-        leading: Builder(
-          builder: (context) => IconButton(
-            icon: const CircleAvatar(
-              backgroundColor: AppTheme.morningDew,
-              child: Icon(Icons.person, color: AppTheme.smalt),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Card(
+            elevation: 3,
+            color: AppTheme.morningDew,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
             ),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            tooltip: 'Menú de Usuario',
-          ),
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              elevation: 3,
-              color: AppTheme.morningDew,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Registrar Aparato',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Registrar Aparato',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.smalt,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _dispositivoController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre del Dispositivo',
+                      fillColor: Colors.white,
+                      filled: true,
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.devices, color: AppTheme.smalt),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _wattsController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Watts (W)',
+                            fillColor: Colors.white,
+                            filled: true,
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(
+                              Icons.flash_on,
+                              color: AppTheme.smalt,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _horasController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Horas/Día',
+                            fillColor: Colors.white,
+                            filled: true,
+                            border: OutlineInputBorder(),
+                            prefixIcon: Icon(
+                              Icons.access_time,
+                              color: AppTheme.smalt,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _diasController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Días al mes',
+                      fillColor: Colors.white,
+                      filled: true,
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(
+                        Icons.calendar_today,
                         color: AppTheme.smalt,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _dispositivoController,
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre del Dispositivo',
-                        fillColor: Colors.white,
-                        filled: true,
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.devices, color: AppTheme.smalt),
-                      ),
+                  ),
+                  const SizedBox(height: 14),
+                  ElevatedButton.icon(
+                    onPressed: _guardarConsumo,
+                    icon: const Icon(Icons.calculate),
+                    label: const Text('Calcular y Guardar'),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _wattsController,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Watts (W)',
-                              fillColor: Colors.white,
-                              filled: true,
-                              border: OutlineInputBorder(),
-                              prefixIcon: Icon(
-                                Icons.flash_on,
-                                color: AppTheme.smalt,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Detalle Gráfico',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.smalt,
+                ),
+              ),
+              DropdownButton<String>(
+                value: _tipoGrafica,
+                items: const [
+                  DropdownMenuItem(
+                    value: 'general',
+                    child: Text('Uso General'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'dispositivo',
+                    child: Text('Por Dispositivo'),
+                  ),
+                ],
+                onChanged: (val) {
+                  if (val != null) setState(() => _tipoGrafica = val);
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          StreamBuilder<QuerySnapshot>(
+            stream: _usuarioActual == null
+                ? null
+                : _firestore
+                      .collection('usuarios')
+                      .doc(_usuarioActual.uid)
+                      .collection('consumos')
+                      .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+
+              List<QueryDocumentSnapshot> docs = snapshot.data?.docs ?? [];
+
+              docs.sort((a, b) {
+                var dataA = a.data() as Map<String, dynamic>;
+                var dataB = b.data() as Map<String, dynamic>;
+                if (_filtroOrden == 'consumo') {
+                  double kwhA = (dataA['kwh'] ?? 0.0).toDouble();
+                  double kwhB = (dataB['kwh'] ?? 0.0).toDouble();
+                  return kwhB.compareTo(kwhA);
+                } else {
+                  Timestamp timeA = dataA['fecha'] ?? Timestamp.now();
+                  Timestamp timeB = dataB['fecha'] ?? Timestamp.now();
+                  return timeB.compareTo(timeA);
+                }
+              });
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    height: 220,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.celestialBlue),
+                    ),
+                    child: docs.isEmpty
+                        ? const Center(child: Text('Sin datos para graficar.'))
+                        : BarChart(
+                            BarChartData(
+                              borderData: FlBorderData(show: false),
+                              titlesData: FlTitlesData(
+                                topTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                rightTitles: const AxisTitles(
+                                  sideTitles: SideTitles(showTitles: false),
+                                ),
+                                leftTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    reservedSize: 35,
+                                  ),
+                                ),
+                                bottomTitles: AxisTitles(
+                                  sideTitles: SideTitles(
+                                    showTitles: true,
+                                    getTitlesWidget: (value, meta) {
+                                      int index = value.toInt();
+                                      if (index >= 0 && index < docs.length) {
+                                        final data =
+                                            docs[index].data()
+                                                as Map<String, dynamic>;
+                                        String name = data['dispositivo'] ?? '';
+                                        if (name.length > 5) {
+                                          name = '${name.substring(0, 4)}.';
+                                        }
+                                        return Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 8.0,
+                                          ),
+                                          child: Text(
+                                            name,
+                                            style: const TextStyle(
+                                              fontSize: 10,
+                                            ),
+                                          ),
+                                        );
+                                      }
+                                      return const Text('');
+                                    },
+                                  ),
+                                ),
                               ),
+                              barGroups: docs.asMap().entries.map((entry) {
+                                int idx = entry.key;
+                                var data =
+                                    entry.value.data() as Map<String, dynamic>;
+                                double val = _tipoGrafica == 'general'
+                                    ? (data['kwh'] ?? 0.0).toDouble()
+                                    : (data['costoEstimado'] ?? 0.0).toDouble();
+                                return BarChartGroupData(
+                                  x: idx,
+                                  barRods: [
+                                    BarChartRodData(
+                                      toY: val,
+                                      color: _tipoGrafica == 'general'
+                                          ? AppTheme.havelsock
+                                          : AppTheme.pearGreen,
+                                      width: 14,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                  ],
+                                );
+                              }).toList(),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextField(
-                            controller: _horasController,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: const InputDecoration(
-                              labelText: 'Horas/Día',
-                              fillColor: Colors.white,
-                              filled: true,
-                              border: OutlineInputBorder(),
-                              prefixIcon: Icon(
-                                Icons.access_time,
-                                color: AppTheme.smalt,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _diasController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Días al mes',
-                        fillColor: Colors.white,
-                        filled: true,
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(
-                          Icons.calendar_today,
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Historial de Registros',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
                           color: AppTheme.smalt,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    ElevatedButton.icon(
-                      onPressed: _guardarConsumo,
-                      icon: const Icon(Icons.calculate),
-                      label: const Text('Calcular y Guardar'),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
+                      DropdownButton<String>(
+                        value: _filtroOrden,
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'reciente',
+                            child: Text('Más reciente'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'consumo',
+                            child: Text('Mayor consumo'),
+                          ),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) setState(() => _filtroOrden = val);
+                        },
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Detalle Gráfico',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.smalt,
+                    ],
                   ),
-                ),
-                DropdownButton<String>(
-                  value: _tipoGrafica,
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'general',
-                      child: Text('Uso General'),
+                  const SizedBox(height: 8),
+                  Container(
+                    height: 260,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.grey.shade300),
                     ),
-                    DropdownMenuItem(
-                      value: 'dispositivo',
-                      child: Text('Por Dispositivo'),
-                    ),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setState(() => _tipoGrafica = val);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            StreamBuilder<QuerySnapshot>(
-              stream: _usuarioActual == null
-                  ? null
-                  : _firestore
-                        .collection('usuarios')
-                        .doc(_usuarioActual.uid)
-                        .collection('consumos')
-                        .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(child: CircularProgressIndicator());
-                }
+                    child: docs.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Aún no hay aparatos registrados.',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: docs.length,
+                            itemBuilder: (context, index) {
+                              final data =
+                                  docs[index].data() as Map<String, dynamic>;
+                              final String dispositivo =
+                                  data['dispositivo'] ?? 'Dispositivo';
+                              final double kwh = (data['kwh'] ?? 0.0)
+                                  .toDouble();
+                              final double costo =
+                                  (data['costoEstimado'] ?? 0.0).toDouble();
+                              final double watts = (data['watts'] ?? 0.0)
+                                  .toDouble();
+                              final double horas = (data['horasDia'] ?? 0.0)
+                                  .toDouble();
 
-                List<QueryDocumentSnapshot> docs = snapshot.data?.docs ?? [];
-
-                docs.sort((a, b) {
-                  var dataA = a.data() as Map<String, dynamic>;
-                  var dataB = b.data() as Map<String, dynamic>;
-                  if (_filtroOrden == 'consumo') {
-                    double kwhA = (dataA['kwh'] ?? 0.0).toDouble();
-                    double kwhB = (dataB['kwh'] ?? 0.0).toDouble();
-                    return kwhB.compareTo(kwhA);
-                  } else {
-                    Timestamp timeA = dataA['fecha'] ?? Timestamp.now();
-                    Timestamp timeB = dataB['fecha'] ?? Timestamp.now();
-                    return timeB.compareTo(timeA);
-                  }
-                });
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      height: 220,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.celestialBlue),
-                      ),
-                      child: docs.isEmpty
-                          ? const Center(
-                              child: Text('Sin datos para graficar.'),
-                            )
-                          : BarChart(
-                              BarChartData(
-                                borderData: FlBorderData(show: false),
-                                titlesData: FlTitlesData(
-                                  topTitles: const AxisTitles(
-                                    sideTitles: SideTitles(showTitles: false),
-                                  ),
-                                  rightTitles: const AxisTitles(
-                                    sideTitles: SideTitles(showTitles: false),
-                                  ),
-                                  leftTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      reservedSize: 35,
-                                    ),
-                                  ),
-                                  bottomTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      getTitlesWidget: (value, meta) {
-                                        int index = value.toInt();
-                                        if (index >= 0 && index < docs.length) {
-                                          final data =
-                                              docs[index].data()
-                                                  as Map<String, dynamic>;
-                                          String name =
-                                              data['dispositivo'] ?? '';
-                                          if (name.length > 5) {
-                                            name = '${name.substring(0, 4)}.';
-                                          }
-                                          return Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 8.0,
-                                            ),
-                                            child: Text(
-                                              name,
-                                              style: const TextStyle(
-                                                fontSize: 10,
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                        return const Text('');
-                                      },
-                                    ),
+                              return ListTile(
+                                leading: const CircleAvatar(
+                                  backgroundColor: AppTheme.morningDew,
+                                  child: Icon(
+                                    Icons.bolt,
+                                    color: AppTheme.smalt,
+                                    size: 18,
                                   ),
                                 ),
-                                barGroups: docs.asMap().entries.map((entry) {
-                                  int idx = entry.key;
-                                  var data =
-                                      entry.value.data()
-                                          as Map<String, dynamic>;
-                                  double val = _tipoGrafica == 'general'
-                                      ? (data['kwh'] ?? 0.0).toDouble()
-                                      : (data['costoEstimado'] ?? 0.0)
-                                            .toDouble();
-                                  return BarChartGroupData(
-                                    x: idx,
-                                    barRods: [
-                                      BarChartRodData(
-                                        toY: val,
-                                        color: _tipoGrafica == 'general'
-                                            ? AppTheme.havelsock
-                                            : AppTheme.pearGreen,
-                                        width: 14,
-                                        borderRadius: BorderRadius.circular(4),
+                                title: Text(
+                                  dispositivo,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '$watts W • $horas hrs/día',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '$kwh kWh',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        color: AppTheme.smalt,
                                       ),
-                                    ],
-                                  );
-                                }).toList(),
-                              ),
-                            ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Historial de Registros',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.smalt,
+                                    ),
+                                    Text(
+                                      '\$$costo MXN',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.green,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
-                        ),
-                        DropdownButton<String>(
-                          value: _filtroOrden,
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'reciente',
-                              child: Text('Más reciente'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'consumo',
-                              child: Text('Mayor consumo'),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) setState(() => _filtroOrden = val);
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      height: 260,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade300),
-                      ),
-                      child: docs.isEmpty
-                          ? const Center(
-                              child: Text(
-                                'Aún no hay aparatos registrados.',
-                                style: TextStyle(color: Colors.grey),
-                              ),
-                            )
-                          : ListView.builder(
-                              itemCount: docs.length,
-                              itemBuilder: (context, index) {
-                                final data =
-                                    docs[index].data() as Map<String, dynamic>;
-                                final String dispositivo =
-                                    data['dispositivo'] ?? 'Dispositivo';
-                                final double kwh = (data['kwh'] ?? 0.0)
-                                    .toDouble();
-                                final double costo =
-                                    (data['costoEstimado'] ?? 0.0).toDouble();
-                                final double watts = (data['watts'] ?? 0.0)
-                                    .toDouble();
-                                final double horas = (data['horasDia'] ?? 0.0)
-                                    .toDouble();
-
-                                return ListTile(
-                                  leading: const CircleAvatar(
-                                    backgroundColor: AppTheme.morningDew,
-                                    child: Icon(
-                                      Icons.bolt,
-                                      color: AppTheme.smalt,
-                                      size: 18,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    dispositivo,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '$watts W • $horas hrs/día',
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                  trailing: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Text(
-                                        '$kwh kWh',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13,
-                                          color: AppTheme.smalt,
-                                        ),
-                                      ),
-                                      Text(
-                                        '\$$costo MXN',
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Colors.green,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ],
       ),
     );
   }
 }
 
 // -----------------------------------------------------------------------------
-// TAB 3: DISPOSITIVOS (Solo Texto, Sin Gráficas)
+// TAB 3: DISPOSITIVOS (Sin Scaffold interno)
 // -----------------------------------------------------------------------------
 class TabDispositivos extends StatelessWidget {
   const TabDispositivos({super.key});
@@ -1432,114 +1414,99 @@ class TabDispositivos extends StatelessWidget {
   Widget build(BuildContext context) {
     final User? usuario = FirebaseAuth.instance.currentUser;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('LUMINA - Listado de Dispositivos'),
-        leading: Builder(
-          builder: (context) => IconButton(
-            icon: const CircleAvatar(
-              backgroundColor: AppTheme.morningDew,
-              child: Icon(Icons.person, color: AppTheme.smalt),
+    return StreamBuilder<QuerySnapshot>(
+      stream: usuario == null
+          ? null
+          : FirebaseFirestore.instance
+                .collection('usuarios')
+                .doc(usuario.uid)
+                .collection('consumos')
+                .orderBy('fecha', descending: true)
+                .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final docs = snapshot.data?.docs ?? [];
+
+        if (docs.isEmpty) {
+          return const Center(
+            child: Text(
+              'No hay dispositivos registrados en tu cuenta.',
+              style: TextStyle(color: Colors.grey, fontSize: 16),
             ),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            tooltip: 'Menú de Usuario',
-          ),
-        ),
-      ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: usuario == null
-            ? null
-            : FirebaseFirestore.instance
-                  .collection('usuarios')
-                  .doc(usuario.uid)
-                  .collection('consumos')
-                  .orderBy('fecha', descending: true)
-                  .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          );
+        }
 
-          final docs = snapshot.data?.docs ?? [];
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: docs.length,
+          itemBuilder: (context, index) {
+            final data = docs[index].data() as Map<String, dynamic>;
+            final String dispositivo = data['dispositivo'] ?? 'Dispositivo';
+            final double watts = (data['watts'] ?? 0.0).toDouble();
+            final double horas = (data['horasDia'] ?? 0.0).toDouble();
+            final int dias = (data['diasMes'] ?? 30).toInt();
+            final double kwh = (data['kwh'] ?? 0.0).toDouble();
+            final double costo = (data['costoEstimado'] ?? 0.0).toDouble();
 
-          if (docs.isEmpty) {
-            return const Center(
-              child: Text(
-                'No hay dispositivos registrados en tu cuenta.',
-                style: TextStyle(color: Colors.grey, fontSize: 16),
+            return Card(
+              elevation: 2,
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.devices, color: AppTheme.smalt),
+                        const SizedBox(width: 8),
+                        Text(
+                          dispositivo,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.smalt,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    Text('• Potencia: $watts Watts'),
+                    Text('• Uso diario: $horas horas'),
+                    Text('• Días al mes: $dias días'),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Consumo: $kwh kWh',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: AppTheme.havelsock,
+                          ),
+                        ),
+                        Text(
+                          'Gasto: \$$costo MXN',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.green,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: docs.length,
-            itemBuilder: (context, index) {
-              final data = docs[index].data() as Map<String, dynamic>;
-              final String dispositivo = data['dispositivo'] ?? 'Dispositivo';
-              final double watts = (data['watts'] ?? 0.0).toDouble();
-              final double horas = (data['horasDia'] ?? 0.0).toDouble();
-              final int dias = (data['diasMes'] ?? 30).toInt();
-              final double kwh = (data['kwh'] ?? 0.0).toDouble();
-              final double costo = (data['costoEstimado'] ?? 0.0).toDouble();
-
-              return Card(
-                elevation: 2,
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.devices, color: AppTheme.smalt),
-                          const SizedBox(width: 8),
-                          Text(
-                            dispositivo,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.smalt,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 20),
-                      Text('• Potencia: $watts Watts'),
-                      Text('• Uso diario: $horas horas'),
-                      Text('• Días al mes: $dias días'),
-                      const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Consumo: $kwh kWh',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.havelsock,
-                            ),
-                          ),
-                          Text(
-                            'Gasto: \$$costo MXN',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: Colors.green,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      ),
+          },
+        );
+      },
     );
   }
 }
