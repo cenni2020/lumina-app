@@ -13,7 +13,7 @@ void main() async {
 }
 
 // -----------------------------------------------------------------------------
-// TEMA DE COLORES OFICIAL DE LUMINA
+// TEMA DE COLORES OFICIAL DE LUMINA Y GESTIÓN DE TEMA DINÁMICO
 // -----------------------------------------------------------------------------
 class AppTheme {
   static const Color smalt = Color(0xFF042C8F);
@@ -25,6 +25,7 @@ class AppTheme {
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
+      brightness: Brightness.light,
       primaryColor: smalt,
       scaffoldBackgroundColor: const Color(0xFFF4F8FA),
       appBarTheme: const AppBarTheme(
@@ -49,10 +50,55 @@ class AppTheme {
       ),
     );
   }
+
+  static ThemeData get darkTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      primaryColor: smalt,
+      scaffoldBackgroundColor: const Color(0xFF121212),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Color(0xFF1F1F1F),
+        foregroundColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+      ),
+      colorScheme: const ColorScheme.dark(
+        primary: havelsock,
+        secondary: celestialBlue,
+        surface: Color(0xFF1E1E1E),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: havelsock,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class MiAppConsumo extends StatelessWidget {
+class MiAppConsumo extends StatefulWidget {
   const MiAppConsumo({super.key});
+
+  static MiAppConsumoState? of(BuildContext context) =>
+      context.findAncestorStateOfType<MiAppConsumoState>();
+
+  @override
+  State<MiAppConsumo> createState() => MiAppConsumoState();
+}
+
+class MiAppConsumoState extends State<MiAppConsumo> {
+  ThemeMode _themeMode = ThemeMode.light;
+
+  void cambiarTema(ThemeMode modo) {
+    setState(() {
+      _themeMode = modo;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +106,80 @@ class MiAppConsumo extends StatelessWidget {
       title: 'LUMINA - Control de Consumo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const AuthWrapper(),
+      darkTheme: AppTheme.darkTheme,
+      themeMode: _themeMode,
+      home: const PrivacyWrapper(child: AuthWrapper()),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// PRIVACY WRAPPER PARA DIFUMINAR AL MINIMIZAR LA APP
+// -----------------------------------------------------------------------------
+class PrivacyWrapper extends StatefulWidget {
+  final Widget child;
+  const PrivacyWrapper({super.key, required this.child});
+
+  static bool blurEnabled = false;
+
+  @override
+  State<PrivacyWrapper> createState() => _PrivacyWrapperState();
+}
+
+class _PrivacyWrapperState extends State<PrivacyWrapper>
+    with WidgetsBindingObserver {
+  bool _isBlurred = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!PrivacyWrapper.blurEnabled) return;
+    setState(() {
+      _isBlurred =
+          state == AppLifecycleState.paused ||
+          state == AppLifecycleState.inactive;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        widget.child,
+        if (_isBlurred)
+          Container(
+            color: Colors.black.withValues(alpha: 0.92),
+            child: const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.lock, size: 64, color: AppTheme.pearGreen),
+                  SizedBox(height: 16),
+                  Text(
+                    'LUMINA Protegido',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -288,6 +407,7 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
             .set({
               'nombre': nombre,
               'email': email,
+              'apodo': nombre,
               'fechaCreacion': Timestamp.now(),
             });
       }
@@ -402,6 +522,102 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
     'LUMINA - Listado de Dispositivos',
   ];
 
+  void _mostrarSelectorTema(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Seleccionar Tema'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.light_mode),
+              title: const Text('Blanco (Claro)'),
+              onTap: () {
+                MiAppConsumo.of(context)?.cambiarTema(ThemeMode.light);
+                Navigator.pop(context);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.dark_mode),
+              title: const Text('Oscuro'),
+              onTap: () {
+                MiAppConsumo.of(context)?.cambiarTema(ThemeMode.dark);
+                Navigator.pop(context);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.settings_system_daydream),
+              title: const Text('Igual que el sistema'),
+              onTap: () {
+                MiAppConsumo.of(context)?.cambiarTema(ThemeMode.system);
+                Navigator.pop(context);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _mostrarSelectorRed(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Preferencia de Red'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(40),
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Red establecida a: Solo Red Móvil'),
+                  ),
+                );
+              },
+              child: const Text('Red Móvil'),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(40),
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Red establecida a: Solo Wi-Fi'),
+                  ),
+                );
+              },
+              child: const Text('Wi-Fi'),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(40),
+              ),
+              onPressed: () {
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Red establecida a: Ambos (Móvil y Wi-Fi)'),
+                  ),
+                );
+              },
+              child: const Text('Ambos'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final User? user = FirebaseAuth.instance.currentUser;
@@ -436,10 +652,13 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
             ListTile(
               leading: const Icon(Icons.person_outline, color: AppTheme.smalt),
               title: const Text('Perfil'),
-              subtitle: const Text('Nombre, foto y correo'),
+              subtitle: const Text('Apodo, foto y correo'),
               onTap: () {
                 Navigator.pop(context);
-                _mostrarModalPerfil(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const PaginaPerfil()),
+                );
               },
             ),
             ListTile(
@@ -451,16 +670,26 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
               subtitle: const Text('Límites de consumo y alertas'),
               onTap: () {
                 Navigator.pop(context);
-                _mostrarModalNotificaciones(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const PaginaNotificaciones(),
+                  ),
+                );
               },
             ),
             ListTile(
               leading: const Icon(Icons.security, color: AppTheme.smalt),
               title: const Text('Seguridad'),
-              subtitle: const Text('Contraseña, Google Auth y protección'),
+              subtitle: const Text('Contraseña, Google Auth y privacidad'),
               onTap: () {
                 Navigator.pop(context);
-                _mostrarModalSeguridad(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const PaginaSeguridad(),
+                  ),
+                );
               },
             ),
             ExpansionTile(
@@ -475,7 +704,12 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   subtitle: const Text('Moneda, país y borrar historial'),
                   onTap: () {
                     Navigator.pop(context);
-                    _mostrarModalAjustesGeneral(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const PaginaAjustesGeneral(),
+                      ),
+                    );
                   },
                 ),
                 ListTile(
@@ -483,15 +717,15 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   subtitle: const Text('Blanco, Oscuro, Sistema'),
                   onTap: () {
                     Navigator.pop(context);
-                    _mostrarModalTema(context);
+                    _mostrarSelectorTema(context);
                   },
                 ),
                 ListTile(
                   title: const Text('Preferencia de red'),
-                  subtitle: const Text('Wi-Fi o Datos móviles'),
+                  subtitle: const Text('Móvil, Wi-Fi o Ambos'),
                   onTap: () {
                     Navigator.pop(context);
-                    _mostrarModalRed(context);
+                    _mostrarSelectorRed(context);
                   },
                 ),
                 ListTile(
@@ -499,7 +733,12 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   subtitle: const Text('Versión, licencias y certificación'),
                   onTap: () {
                     Navigator.pop(context);
-                    _mostrarModalAcercaDe(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const PaginaAcercaDe(),
+                      ),
+                    );
                   },
                 ),
               ],
@@ -548,220 +787,490 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
       ),
     );
   }
+}
 
-  // ---------------- MODALES DE LA BARRA LATERAL ----------------
-  void _mostrarModalPerfil(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Perfil de Usuario'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('• Aquí puedes cambiar tu nombre o apodo.'),
-            Text('• Actualizar tu foto de perfil.'),
-            Text('• Ver el correo electrónico registrado.'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
-    );
+// -----------------------------------------------------------------------------
+// PÁGINA ANIDADA: PERFIL DE USUARIO
+// -----------------------------------------------------------------------------
+class PaginaPerfil extends StatefulWidget {
+  const PaginaPerfil({super.key});
+
+  @override
+  State<PaginaPerfil> createState() => _PaginaPerfilState();
+}
+
+class _PaginaPerfilState extends State<PaginaPerfil> {
+  final _apodoController = TextEditingController();
+  final User? user = FirebaseAuth.instance.currentUser;
+  bool _cargando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarDatos();
   }
 
-  void _mostrarModalNotificaciones(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Notificaciones de Consumo'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Establece límites máximos en dinero (\$) o en kWh.'),
-            Text('Recibirás una alerta cuando superes el límite configurado.'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _cargarDatos() async {
+    if (user == null) return;
+    var doc = await FirebaseFirestore.instance
+        .collection('usuarios')
+        .doc(user!.uid)
+        .get();
+    if (doc.exists && doc.data()!['apodo'] != null) {
+      _apodoController.text = doc.data()!['apodo'];
+    } else {
+      _apodoController.text = user?.displayName ?? '';
+    }
   }
 
-  void _mostrarModalSeguridad(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Seguridad y Autenticación'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('• Cambiar contraseña de acceso.'),
-            Text('• Configurar Autenticación por Google.'),
-            Text('• Métodos de protección y bloqueo de app.'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _guardarPerfil() async {
+    if (user == null) return;
+    setState(() => _cargando = true);
+    try {
+      await FirebaseFirestore.instance
+          .collection('usuarios')
+          .doc(user!.uid)
+          .update({'apodo': _apodoController.text.trim()});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Perfil actualizado correctamente')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Error al actualizar: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
   }
 
-  void _mostrarModalAjustesGeneral(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ajustes Generales'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Perfil de Usuario')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
           children: [
-            const Text('• Moneda y País de uso.'),
-            const SizedBox(height: 10),
+            const CircleAvatar(
+              radius: 50,
+              backgroundColor: AppTheme.morningDew,
+              child: Icon(Icons.person, size: 60, color: AppTheme.smalt),
+            ),
+            const SizedBox(height: 12),
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-              onPressed: () async {
-                final user = FirebaseAuth.instance.currentUser;
-                if (user != null) {
-                  var batch = FirebaseFirestore.instance.batch();
-                  var snapshots = await FirebaseFirestore.instance
-                      .collection('usuarios')
-                      .doc(user.uid)
-                      .collection('consumos')
-                      .get();
-                  for (var doc in snapshots.docs) {
-                    batch.delete(doc.reference);
-                  }
-                  await batch.commit();
-                }
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Historial borrado con éxito'),
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Función para subir foto desde galería simulada',
                     ),
-                  );
-                }
+                  ),
+                );
               },
-              icon: const Icon(Icons.delete, color: Colors.white),
-              label: const Text(
-                'Borrar Historial',
-                style: TextStyle(color: Colors.white),
+              icon: const Icon(Icons.camera_alt),
+              label: const Text('Cambiar foto de perfil'),
+            ),
+            const SizedBox(height: 24),
+            TextField(
+              controller: TextEditingController(
+                text: user?.email ?? 'No registrado',
               ),
+              readOnly: true,
+              decoration: const InputDecoration(
+                labelText: 'Correo Registrado (Solo lectura)',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.email),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _apodoController,
+              decoration: const InputDecoration(
+                labelText: 'Apodo / Nombre visible',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.badge),
+              ),
+            ),
+            const SizedBox(height: 24),
+            _cargando
+                ? const CircularProgressIndicator()
+                : ElevatedButton(
+                    onPressed: _guardarPerfil,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: const Text('Guardar Cambios'),
+                  ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// PÁGINA ANIDADA: NOTIFICACIONES
+// -----------------------------------------------------------------------------
+class PaginaNotificaciones extends StatefulWidget {
+  const PaginaNotificaciones({super.key});
+
+  @override
+  State<PaginaNotificaciones> createState() => _PaginaNotificacionesState();
+}
+
+class _PaginaNotificacionesState extends State<PaginaNotificaciones> {
+  bool _activas = true;
+  final _limiteKwhController = TextEditingController(text: '200');
+  final _limiteDineroController = TextEditingController(text: '1500');
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Notificaciones y Alertas')),
+      body: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          children: [
+            SwitchListTile(
+              title: const Text(
+                'Activar Notificaciones de Alerta',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text(
+                'Recibe notificaciones en la barra de tareas al superar límites',
+              ),
+              value: _activas,
+              onChanged: (val) {
+                setState(() => _activas = val);
+              },
+            ),
+            const Divider(height: 30),
+            TextField(
+              controller: _limiteKwhController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Límite de Consumo (kWh)',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.bolt),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _limiteDineroController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Límite de Costo Estimado (\$ MXN)',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.attach_money),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      '¡Alerta LUMINA! Límites actualizados con éxito.',
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
+              child: const Text('Guardar Límites'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
+      ),
+    );
+  }
+}
+
+// -----------------------------------------------------------------------------
+// PÁGINA ANIDADA: SEGURIDAD
+// -----------------------------------------------------------------------------
+class PaginaSeguridad extends StatefulWidget {
+  const PaginaSeguridad({super.key});
+
+  @override
+  State<PaginaSeguridad> createState() => _PaginaSeguridadState();
+}
+
+class _PaginaSeguridadState extends State<PaginaSeguridad> {
+  final _passController = TextEditingController();
+
+  Future<void> _cambiarPassword() async {
+    try {
+      User? user = FirebaseAuth.instance.currentUser;
+      if (user != null && _passController.text.trim().length >= 6) {
+        await user.updatePassword(_passController.text.trim());
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Contraseña cambiada exitosamente')),
+          );
+          _passController.clear();
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('La contraseña debe tener al menos 6 caracteres'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error: Reautentícate para cambiar contraseña'),
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Seguridad y Privacidad')),
+      body: ListView(
+        padding: const EdgeInsets.all(20.0),
+        children: [
+          const Text(
+            'Cambiar Contraseña de Acceso',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _passController,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Nueva Contraseña',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.lock_reset),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: _cambiarPassword,
+            child: const Text('Actualizar Contraseña'),
+          ),
+          const Divider(height: 40),
+          const Text(
+            'Autenticación Externa',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Vinculación con Google iniciada'),
+                ),
+              );
+            },
+            icon: const Icon(Icons.g_mobiledata, size: 30),
+            label: const Text('Vincular cuenta con Google'),
+          ),
+          const Divider(height: 40),
+          const Text(
+            'Privacidad de la App',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          SwitchListTile(
+            title: const Text('Difuminar al minimizar la app'),
+            subtitle: const Text(
+              'Oculta el contenido al salir a segundo plano',
+            ),
+            value: PrivacyWrapper.blurEnabled,
+            onChanged: (val) {
+              setState(() {
+                PrivacyWrapper.blurEnabled = val;
+              });
+            },
           ),
         ],
       ),
     );
   }
+}
 
-  void _mostrarModalTema(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Seleccionar Tema'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(title: Text('Blanco (Claro)')),
-            ListTile(title: Text('Oscuro')),
-            ListTile(title: Text('Igual que el sistema')),
-          ],
+// -----------------------------------------------------------------------------
+// PÁGINA ANIDADA: AJUSTES GENERALES
+// -----------------------------------------------------------------------------
+class PaginaAjustesGeneral extends StatefulWidget {
+  const PaginaAjustesGeneral({super.key});
+
+  @override
+  State<PaginaAjustesGeneral> createState() => _PaginaAjustesGeneralState();
+}
+
+class _PaginaAjustesGeneralState extends State<PaginaAjustesGeneral> {
+  String _monedaSeleccionada = 'MXN - Peso Mexicano';
+
+  final List<String> _paisesMonedas = [
+    'MXN - Peso Mexicano',
+    'USD - Dólar Estadounidense',
+    'EUR - Euro',
+    'COP - Peso Colombiano',
+    'ARS - Peso Argentino',
+    'CLP - Peso Chileno',
+    'BRL - Real Brasileño',
+  ];
+
+  Future<void> _borrarHistorialConsumos() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      var batch = FirebaseFirestore.instance.batch();
+      var snapshots = await FirebaseFirestore.instance
+          .collection('usuarios')
+          .doc(user.uid)
+          .collection('consumos')
+          .get();
+      for (var doc in snapshots.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Historial de consumos borrado con éxito'),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _borrarHistorialGeneral() async {
+    // Simulación de borrado general simplificado
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Historial general simplificado restablecido'),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Aceptar'),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ajustes Generales')),
+      body: ListView(
+        padding: const EdgeInsets.all(20.0),
+        children: [
+          const Text(
+            'Preferencia de Moneda y País',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: _monedaSeleccionada,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+            items: _paisesMonedas.map((String val) {
+              return DropdownMenuItem<String>(value: val, child: Text(val));
+            }).toList(),
+            onChanged: (newValue) {
+              setState(() {
+                _monedaSeleccionada = newValue!;
+              });
+            },
+          ),
+          const Divider(height: 40),
+          const Text(
+            'Gestión de Historial',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
+            onPressed: _borrarHistorialGeneral,
+            icon: const Icon(Icons.cleaning_services, color: Colors.white),
+            label: const Text(
+              'Borrar Historial General Simplificado',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: _borrarHistorialConsumos,
+            icon: const Icon(Icons.delete_forever, color: Colors.white),
+            label: const Text(
+              'Borrar Historial de Consumos (Aparatos)',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
     );
   }
+}
 
-  void _mostrarModalRed(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Preferencia de Red'),
-        content: const Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(title: Text('Solo Wi-Fi')),
-            ListTile(title: Text('Datos móviles y Wi-Fi')),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Aceptar'),
-          ),
-        ],
-      ),
-    );
-  }
+// -----------------------------------------------------------------------------
+// PÁGINA ANIDADA: ACERCA DE ESTA APP
+// -----------------------------------------------------------------------------
+class PaginaAcercaDe extends StatelessWidget {
+  const PaginaAcercaDe({super.key});
 
-  void _mostrarModalAcercaDe(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Acerca de esta app'),
-        content: const SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Acerca de esta app:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                'LUMINA es una aplicación de gestión eficiente de consumo eléctrico doméstico y de dispositivos.\n',
-              ),
-              Text(
-                'Licencias de código:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                '• firebase_core, cloud_firestore, firebase_auth\n• fl_chart, intl\n',
-              ),
-              Text(
-                'Versión de LUMINA:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text('1.0.0 (Release 2026)\n'),
-              Text(
-                'Certificación:',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text('[ En proceso de validación de seguridad / Play Protect ]'),
-            ],
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Acerca de esta app')),
+      body: ListView(
+        padding: const EdgeInsets.all(20.0),
+        children: const [
+          Text(
+            'Acerca de esta app',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+              color: AppTheme.smalt,
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
+          SizedBox(height: 6),
+          Text(
+            'LUMINA es una solución avanzada de software desarrollada para el control, cálculo y visualización del consumo eléctrico y optimización de dispositivos.',
           ),
+          Divider(height: 30),
+          Text(
+            'Licencias de código',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+              color: AppTheme.smalt,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text(
+            '• firebase_core\n• cloud_firestore\n• firebase_auth\n• fl_chart\n• intl',
+          ),
+          Divider(height: 30),
+          Text(
+            'Versión de LUMINA',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+              color: AppTheme.smalt,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text('1.0.0 (Release 2026)'),
+          Divider(height: 30),
+          Text(
+            'Certificación',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+              color: AppTheme.smalt,
+            ),
+          ),
+          SizedBox(height: 6),
+          Text('[ En proceso de validación de seguridad / Play Protect ]'),
         ],
       ),
     );
@@ -871,7 +1380,6 @@ class TabInicio extends StatelessWidget {
                 height: 250,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppTheme.celestialBlue),
                 ),
@@ -1211,7 +1719,6 @@ class _TabConsumosState extends State<TabConsumos> {
                     height: 220,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AppTheme.celestialBlue),
                     ),
@@ -1321,7 +1828,6 @@ class _TabConsumosState extends State<TabConsumos> {
                   Container(
                     height: 260,
                     decoration: BoxDecoration(
-                      color: Colors.white,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: Colors.grey.shade300),
                     ),
