@@ -1631,7 +1631,7 @@ class TabInicio extends StatelessWidget {
 }
 
 // -----------------------------------------------------------------------------
-// TAB 2: CONSUMOS (Corregido el ancho de los selectores en el Row)
+// TAB 2: CONSUMOS (Sin Scaffold interno y con desbordamiento corregido)
 // -----------------------------------------------------------------------------
 class TabConsumos extends StatefulWidget {
   const TabConsumos({super.key});
@@ -1870,16 +1870,18 @@ class _TabConsumosState extends State<TabConsumos> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Detalle Gráfico',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: esOscuro ? Colors.white : AppTheme.smalt,
+              Expanded(
+                child: Text(
+                  'Detalle Gráfico',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    color: esOscuro ? Colors.white : AppTheme.smalt,
+                  ),
                 ),
               ),
               SizedBox(
-                width: 160, // Ancho limitado para evitar el error de ancho infinito
+                width: 145,
                 child: DropdownButtonFormField<String>(
                   initialValue: _tipoGrafica,
                   decoration: const InputDecoration(
@@ -1892,11 +1894,14 @@ class _TabConsumosState extends State<TabConsumos> {
                   items: const [
                     DropdownMenuItem(
                       value: 'general',
-                      child: Text('Uso General'),
+                      child: Text(
+                        'Uso General',
+                        style: TextStyle(fontSize: 13),
+                      ),
                     ),
                     DropdownMenuItem(
                       value: 'dispositivo',
-                      child: Text('Por Dispositivo'),
+                      child: Text('Por Disp.', style: TextStyle(fontSize: 13)),
                     ),
                   ],
                   onChanged: (val) {
@@ -2022,16 +2027,18 @@ class _TabConsumosState extends State<TabConsumos> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Historial de Registros',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: esOscuro ? Colors.white : AppTheme.smalt,
+                      Expanded(
+                        child: Text(
+                          'Historial de Registros',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: esOscuro ? Colors.white : AppTheme.smalt,
+                          ),
                         ),
                       ),
                       SizedBox(
-                        width: 160, // Ancho limitado para evitar el error de ancho infinito
+                        width: 145,
                         child: DropdownButtonFormField<String>(
                           initialValue: _filtroOrden,
                           decoration: const InputDecoration(
@@ -2044,11 +2051,17 @@ class _TabConsumosState extends State<TabConsumos> {
                           items: const [
                             DropdownMenuItem(
                               value: 'reciente',
-                              child: Text('Más reciente'),
+                              child: Text(
+                                'Más reciente',
+                                style: TextStyle(fontSize: 12),
+                              ),
                             ),
                             DropdownMenuItem(
                               value: 'consumo',
-                              child: Text('Mayor consumo'),
+                              child: Text(
+                                'Mayor consumo',
+                                style: TextStyle(fontSize: 12),
+                              ),
                             ),
                           ],
                           onChanged: (val) {
