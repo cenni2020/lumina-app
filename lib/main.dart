@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'firebase_options.dart';
 
@@ -220,6 +221,28 @@ class CalculadoraConsumo {
     if (monedaStr.contains('BRL')) return 'R\$';
     return '\$';
   }
+}
+
+// -----------------------------------------------------------------------------
+// HELPER VISUAL PARA AVATAR DE USUARIO EN LUMINA
+// -----------------------------------------------------------------------------
+Widget construirAvatarUsuario({
+  String? photoUrl,
+  double radius = 20,
+  double iconSize = 24,
+}) {
+  final String urlLimpia = photoUrl?.trim() ?? '';
+  final bool tieneFoto = urlLimpia.isNotEmpty;
+
+  return CircleAvatar(
+    radius: radius,
+    backgroundColor: AppTheme.morningDew,
+    backgroundImage: tieneFoto ? NetworkImage(urlLimpia) : null,
+    onBackgroundImageError: tieneFoto ? (_, _) {} : null,
+    child: !tieneFoto
+        ? Icon(Icons.person, size: iconSize, color: AppTheme.smalt)
+        : null,
+  );
 }
 
 // -----------------------------------------------------------------------------
@@ -641,51 +664,60 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
   Widget build(BuildContext context) {
     final User? user = FirebaseAuth.instance.currentUser;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_titulos[_currentIndex]),
-        leading: Builder(
-          builder: (context) => IconButton(
-            icon: const CircleAvatar(
-              backgroundColor: AppTheme.morningDew,
-              child: Icon(Icons.person, color: AppTheme.smalt),
-            ),
-            onPressed: () => Scaffold.of(context).openDrawer(),
-            tooltip: 'Menú de Usuario',
-          ),
-        ),
-      ),
-      drawer: Drawer(
-        child: StreamBuilder<DocumentSnapshot>(
-          stream: user == null
-              ? null
-              : FirebaseFirestore.instance
-                    .collection('usuarios')
-                    .doc(user.uid)
-                    .snapshots(),
-          builder: (context, snapshot) {
-            String apodoMostrar = user?.displayName ?? 'Usuario LUMINA';
-            if (snapshot.hasData &&
-                snapshot.data != null &&
-                snapshot.data!.exists) {
-              var data = snapshot.data!.data() as Map<String, dynamic>?;
-              if (data != null &&
-                  data['apodo'] != null &&
-                  data['apodo'].toString().trim().isNotEmpty) {
-                apodoMostrar = data['apodo'];
-              }
-            }
+    return StreamBuilder<DocumentSnapshot>(
+      stream: user == null
+          ? null
+          : FirebaseFirestore.instance
+                .collection('usuarios')
+                .doc(user.uid)
+                .snapshots(),
+      builder: (context, snapshot) {
+        String apodoMostrar = user?.displayName ?? 'Usuario LUMINA';
+        String? fotoMostrar = user?.photoURL;
 
-            return ListView(
+        if (snapshot.hasData &&
+            snapshot.data != null &&
+            snapshot.data!.exists) {
+          var data = snapshot.data!.data() as Map<String, dynamic>?;
+          if (data != null) {
+            if (data['apodo'] != null &&
+                data['apodo'].toString().trim().isNotEmpty) {
+              apodoMostrar = data['apodo'];
+            }
+            if (data['photoUrl'] != null &&
+                data['photoUrl'].toString().trim().isNotEmpty) {
+              fotoMostrar = data['photoUrl'].toString().trim();
+            }
+          }
+        }
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(_titulos[_currentIndex]),
+            leading: Builder(
+              builder: (context) => IconButton(
+                icon: construirAvatarUsuario(
+                  photoUrl: fotoMostrar,
+                  radius: 18,
+                  iconSize: 22,
+                ),
+                onPressed: () => Scaffold.of(context).openDrawer(),
+                tooltip: 'Menú de Usuario',
+              ),
+            ),
+          ),
+          drawer: Drawer(
+            child: ListView(
               padding: EdgeInsets.zero,
               children: [
                 UserAccountsDrawerHeader(
                   decoration: const BoxDecoration(color: AppTheme.smalt),
                   accountName: Text(apodoMostrar),
                   accountEmail: Text(user?.email ?? 'correo@lumina.com'),
-                  currentAccountPicture: const CircleAvatar(
-                    backgroundColor: AppTheme.morningDew,
-                    child: Icon(Icons.person, size: 40, color: AppTheme.smalt),
+                  currentAccountPicture: construirAvatarUsuario(
+                    photoUrl: fotoMostrar,
+                    radius: 36,
+                    iconSize: 40,
                   ),
                 ),
                 ListTile(
@@ -727,14 +759,15 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   leading: const Icon(Icons.security, color: AppTheme.smalt),
                   title: const Text('Seguridad'),
                   subtitle: const Text('Contraseña, Google Auth y privacidad'),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(context);
-                    Navigator.push(
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => const PaginaSeguridad(),
                       ),
                     );
+                    setState(() {});
                   },
                 ),
                 ExpansionTile(
@@ -802,38 +835,39 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                   ),
                   onTap: () async {
                     Navigator.pop(context);
+                    await GoogleSignIn.instance.signOut();
                     await FirebaseAuth.instance.signOut();
                   },
                 ),
               ],
-            );
-          },
-        ),
-      ),
-      body: _pages[_currentIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
-        selectedItemColor: AppTheme.smalt,
-        unselectedItemColor: Colors.grey,
-        backgroundColor: Colors.white,
-        type: BottomNavigationBarType.fixed,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'INICIO'),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.calculate),
-            label: 'CONSUMOS',
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.devices),
-            label: 'DISPOSITIVOS',
+          body: _pages[_currentIndex],
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              setState(() {
+                _currentIndex = index;
+              });
+            },
+            selectedItemColor: AppTheme.smalt,
+            unselectedItemColor: Colors.grey,
+            backgroundColor: Colors.white,
+            type: BottomNavigationBarType.fixed,
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.home), label: 'INICIO'),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.calculate),
+                label: 'CONSUMOS',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.devices),
+                label: 'DISPOSITIVOS',
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -851,11 +885,13 @@ class PaginaPerfil extends StatefulWidget {
 class _PaginaPerfilState extends State<PaginaPerfil> {
   final _apodoController = TextEditingController();
   final User? user = FirebaseAuth.instance.currentUser;
+  String? _fotoPerfilUrl;
   bool _cargando = false;
 
   @override
   void initState() {
     super.initState();
+    _fotoPerfilUrl = user?.photoURL;
     _cargarDatos();
   }
 
@@ -865,10 +901,25 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
         .collection('usuarios')
         .doc(user!.uid)
         .get();
-    if (doc.exists && doc.data()!['apodo'] != null) {
-      _apodoController.text = doc.data()!['apodo'];
-    } else {
-      _apodoController.text = user?.displayName ?? '';
+
+    final Map<String, dynamic>? data = doc.data();
+    final String? fotoFirestore = data?['photoUrl']?.toString();
+
+    if (mounted) {
+      setState(() {
+        if (doc.exists && data?['apodo'] != null) {
+          _apodoController.text = data!['apodo'];
+        } else {
+          _apodoController.text = user?.displayName ?? '';
+        }
+
+        if (fotoFirestore != null && fotoFirestore.trim().isNotEmpty) {
+          _fotoPerfilUrl = fotoFirestore.trim();
+        } else if (user?.photoURL != null &&
+            user!.photoURL!.trim().isNotEmpty) {
+          _fotoPerfilUrl = user!.photoURL!.trim();
+        }
+      });
     }
   }
 
@@ -877,10 +928,17 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
     setState(() => _cargando = true);
     try {
       String nuevoApodo = _apodoController.text.trim();
+      final Map<String, dynamic> payload = {
+        'apodo': nuevoApodo,
+        if (_fotoPerfilUrl != null && _fotoPerfilUrl!.trim().isNotEmpty)
+          'photoUrl': _fotoPerfilUrl!.trim(),
+      };
+
       await FirebaseFirestore.instance
           .collection('usuarios')
           .doc(user!.uid)
-          .set({'apodo': nuevoApodo}, SetOptions(merge: true));
+          .set(payload, SetOptions(merge: true));
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Perfil actualizado correctamente')),
@@ -904,10 +962,10 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
         padding: const EdgeInsets.all(20.0),
         child: Column(
           children: [
-            const CircleAvatar(
+            construirAvatarUsuario(
+              photoUrl: _fotoPerfilUrl,
               radius: 50,
-              backgroundColor: AppTheme.morningDew,
-              child: Icon(Icons.person, size: 60, color: AppTheme.smalt),
+              iconSize: 60,
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
@@ -1087,17 +1145,85 @@ class _PaginaSeguridadState extends State<PaginaSeguridad> {
   Future<void> _conectarGoogle() async {
     setState(() => _cargandoGoogle = true);
     try {
-      User? user = FirebaseAuth.instance.currentUser;
-      GoogleAuthProvider googleProvider = GoogleAuthProvider();
-      if (user != null) {
-        await user.linkWithProvider(googleProvider);
+      final GoogleSignIn googleSignIn = GoogleSignIn.instance;
+      await googleSignIn.initialize();
+
+      final GoogleSignInAccount googleUser = await googleSignIn.authenticate();
+
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final GoogleSignInClientAuthorization? authz = await googleUser
+          .authorizationClient
+          .authorizationForScopes(['email', 'profile']);
+
+      final AuthCredential credential = GoogleAuthProvider.credential(
+        accessToken: authz?.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      final User? currentUser = FirebaseAuth.instance.currentUser;
+      UserCredential userCredential;
+
+      if (currentUser != null) {
+        userCredential = await currentUser.linkWithCredential(credential);
       } else {
-        await FirebaseAuth.instance.signInWithProvider(googleProvider);
+        userCredential = await FirebaseAuth.instance.signInWithCredential(
+          credential,
+        );
       }
+
+      final User? usuarioAutenticado =
+          userCredential.user ?? FirebaseAuth.instance.currentUser;
+
+      final String? fotoGoogle =
+          googleUser.photoUrl ?? usuarioAutenticado?.photoURL;
+      final String? nombreGoogle =
+          googleUser.displayName ?? usuarioAutenticado?.displayName;
+
+      if (usuarioAutenticado != null) {
+        if (fotoGoogle != null && fotoGoogle.trim().isNotEmpty) {
+          await usuarioAutenticado.updatePhotoURL(fotoGoogle.trim());
+        }
+        if (nombreGoogle != null &&
+            nombreGoogle.trim().isNotEmpty &&
+            (usuarioAutenticado.displayName == null ||
+                usuarioAutenticado.displayName!.trim().isEmpty)) {
+          await usuarioAutenticado.updateDisplayName(nombreGoogle.trim());
+        }
+
+        final Map<String, dynamic> datosUsuario = {
+          if (fotoGoogle != null && fotoGoogle.trim().isNotEmpty)
+            'photoUrl': fotoGoogle.trim(),
+          if (nombreGoogle != null && nombreGoogle.trim().isNotEmpty)
+            'nombreGoogle': nombreGoogle.trim(),
+        };
+
+        if (datosUsuario.isNotEmpty) {
+          await FirebaseFirestore.instance
+              .collection('usuarios')
+              .doc(usuarioAutenticado.uid)
+              .set(datosUsuario, SetOptions(merge: true));
+        }
+      }
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('¡Cuenta vinculada con Google exitosamente!'),
+            content: Text(
+              '¡Cuenta vinculada con Google y foto cargada en LUMINA!',
+            ),
+          ),
+        );
+      }
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return; // El usuario canceló la selección de cuenta
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Error al conectar con Google: ${e.description ?? e}',
+            ),
           ),
         );
       }
@@ -1269,7 +1395,6 @@ class _PaginaAjustesGeneralState extends State<PaginaAjustesGeneral> {
   }
 
   Future<void> _borrarHistorialGeneral() async {
-    // Simulación de borrado general simplificado
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1386,7 +1511,7 @@ class PaginaAcercaDe extends StatelessWidget {
           ),
           SizedBox(height: 6),
           Text(
-            '• firebase_core\n• cloud_firestore\n• firebase_auth\n• fl_chart\n• intl',
+            '• firebase_core\n• cloud_firestore\n• firebase_auth\n• fl_chart\n• intl\n• google_sign_in',
           ),
           Divider(height: 30),
           Text(
