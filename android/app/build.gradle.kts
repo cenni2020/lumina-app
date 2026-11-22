@@ -9,7 +9,7 @@ plugins {
 
 android {
     namespace = "com.example.app_consumo"
-    compileSdk =  34
+    compileSdk =  36
     ndkVersion =  "28.2.13676358" 
 
     compileOptions {
