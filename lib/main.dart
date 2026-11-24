@@ -104,7 +104,7 @@ class MiAppConsumoState extends State<MiAppConsumo> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'LUMINA - Control de Consumo',
+      title: 'LUMINA',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
@@ -284,6 +284,14 @@ class _PantallaLoginState extends State<PantallaLogin> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _cargando = false;
+  bool _cargandoGoogle = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   Future<void> _iniciarSesion() async {
     final email = _emailController.text.trim();
@@ -312,12 +320,87 @@ class _PantallaLoginState extends State<PantallaLogin> {
     }
   }
 
+  Future<void> _iniciarSesionConGoogle() async {
+    setState(() => _cargandoGoogle = true);
+    try {
+      final GoogleSignIn googleSignIn = GoogleSignIn.instance;
+      await googleSignIn.initialize();
+
+      final GoogleSignInAccount googleUser = await googleSignIn.authenticate();
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      final GoogleSignInClientAuthorization? authz = await googleUser
+          .authorizationClient
+          .authorizationForScopes(['email', 'profile']);
+
+      final AuthCredential credential = GoogleAuthProvider.credential(
+        accessToken: authz?.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      final UserCredential userCredential = await FirebaseAuth.instance
+          .signInWithCredential(credential);
+
+      final User? usuario = userCredential.user;
+      if (usuario != null) {
+        final String? fotoGoogle = googleUser.photoUrl ?? usuario.photoURL;
+        final String? nombreGoogle =
+            googleUser.displayName ?? usuario.displayName;
+
+        if (fotoGoogle != null &&
+            fotoGoogle.trim().isNotEmpty &&
+            (usuario.photoURL == null || usuario.photoURL!.trim().isEmpty)) {
+          await usuario.updatePhotoURL(fotoGoogle.trim());
+        }
+        if (nombreGoogle != null &&
+            nombreGoogle.trim().isNotEmpty &&
+            (usuario.displayName == null ||
+                usuario.displayName!.trim().isEmpty)) {
+          await usuario.updateDisplayName(nombreGoogle.trim());
+        }
+
+        final Map<String, dynamic> datosUsuario = {
+          if (usuario.email != null && usuario.email!.trim().isNotEmpty)
+            'email': usuario.email!.trim(),
+          if (fotoGoogle != null && fotoGoogle.trim().isNotEmpty)
+            'photoUrl': fotoGoogle.trim(),
+          if (nombreGoogle != null && nombreGoogle.trim().isNotEmpty)
+            'nombreGoogle': nombreGoogle.trim(),
+        };
+
+        if (datosUsuario.isNotEmpty) {
+          await FirebaseFirestore.instance
+              .collection('usuarios')
+              .doc(usuario.uid)
+              .set(datosUsuario, SetOptions(merge: true));
+        }
+      }
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return;
+      }
+      if (mounted) {
+        _mostrarSnackBar(
+          'Error al iniciar sesión con Google: ${e.description ?? e}',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        _mostrarSnackBar('Error al iniciar sesión con Google: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _cargandoGoogle = false);
+    }
+  }
+
   void _mostrarSnackBar(String texto) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool bloqueado = _cargando || _cargandoGoogle;
+
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -375,27 +458,84 @@ class _PantallaLoginState extends State<PantallaLogin> {
                               width: double.infinity,
                               height: 48,
                               child: ElevatedButton(
-                                onPressed: _iniciarSesion,
+                                onPressed: bloqueado ? null : _iniciarSesion,
                                 child: const Text(
                                   'Iniciar Sesión',
                                   style: TextStyle(fontSize: 16),
                                 ),
                               ),
                             ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(child: Divider(color: Colors.grey.shade400)),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 10),
+                            child: Text(
+                              'o',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          ),
+                          Expanded(child: Divider(color: Colors.grey.shade400)),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          onPressed: bloqueado ? null : _iniciarSesionConGoogle,
+                          icon: _cargandoGoogle
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.g_mobiledata,
+                                  size: 28,
+                                  color: AppTheme.smalt,
+                                ),
+                          label: Text(
+                            _cargandoGoogle
+                                ? 'Conectando con Google...'
+                                : 'Iniciar sesión con Google',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.smalt,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: AppTheme.smalt,
+                              width: 1.3,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 15),
               TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const PantallaRegistro(),
-                    ),
-                  );
-                },
+                onPressed: bloqueado
+                    ? null
+                    : () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const PantallaRegistro(),
+                          ),
+                        );
+                      },
                 child: const Text(
                   '¿No tienes cuenta? Regístrate aquí',
                   style: TextStyle(color: AppTheme.smalt),
@@ -424,6 +564,14 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _cargando = false;
+
+  @override
+  void dispose() {
+    _nombreController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   Future<void> _registrar() async {
     final nombre = _nombreController.text.trim();
@@ -468,6 +616,7 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
   }
 
   void _mostrarSnackBar(String texto) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
   }
 
@@ -558,11 +707,7 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
     const TabDispositivos(),
   ];
 
-  final List<String> _titulos = [
-    'LUMINA - Inicio',
-    'LUMINA - Registro y Consumos',
-    'LUMINA - Listado de Dispositivos',
-  ];
+  final List<String> _titulos = ['Inicio', 'Registros', 'Listado'];
 
   void _mostrarSelectorTema(BuildContext context) {
     showDialog(
@@ -895,6 +1040,12 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
     _cargarDatos();
   }
 
+  @override
+  void dispose() {
+    _apodoController.dispose();
+    super.dispose();
+  }
+
   Future<void> _cargarDatos() async {
     if (user == null) return;
     var doc = await FirebaseFirestore.instance
@@ -982,10 +1133,8 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
               label: const Text('Cambiar foto de perfil'),
             ),
             const SizedBox(height: 24),
-            TextField(
-              controller: TextEditingController(
-                text: user?.email ?? 'No registrado',
-              ),
+            TextFormField(
+              initialValue: user?.email ?? 'No registrado',
               readOnly: true,
               decoration: const InputDecoration(
                 labelText: 'Correo Registrado (Solo lectura)',
@@ -1033,6 +1182,13 @@ class _PaginaNotificacionesState extends State<PaginaNotificaciones> {
   bool _activas = true;
   final _limiteKwhController = TextEditingController(text: '200');
   final _limiteDineroController = TextEditingController(text: '1500');
+
+  @override
+  void dispose() {
+    _limiteKwhController.dispose();
+    _limiteDineroController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1113,6 +1269,12 @@ class _PaginaSeguridadState extends State<PaginaSeguridad> {
   final _passController = TextEditingController();
   bool _cargandoGoogle = false;
 
+  @override
+  void dispose() {
+    _passController.dispose();
+    super.dispose();
+  }
+
   Future<void> _cambiarPassword() async {
     try {
       User? user = FirebaseAuth.instance.currentUser;
@@ -1125,11 +1287,13 @@ class _PaginaSeguridadState extends State<PaginaSeguridad> {
           _passController.clear();
         }
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('La contraseña debe tener al menos 6 caracteres'),
-          ),
-        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('La contraseña debe tener al menos 6 caracteres'),
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -1216,7 +1380,7 @@ class _PaginaSeguridadState extends State<PaginaSeguridad> {
       }
     } on GoogleSignInException catch (e) {
       if (e.code == GoogleSignInExceptionCode.canceled) {
-        return; // El usuario canceló la selección de cuenta
+        return;
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1337,7 +1501,7 @@ class _PaginaAjustesGeneralState extends State<PaginaAjustesGeneral> {
         .collection('usuarios')
         .doc(user!.uid)
         .get();
-    if (doc.exists && doc.data()!['moneda'] != null) {
+    if (doc.exists && doc.data()!['moneda'] != null && mounted) {
       setState(() {
         _monedaSeleccionada = doc.data()!['moneda'];
       });
@@ -1778,6 +1942,15 @@ class _TabConsumosState extends State<TabConsumos> {
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final User? _usuarioActual = FirebaseAuth.instance.currentUser;
+
+  @override
+  void dispose() {
+    _dispositivoController.dispose();
+    _wattsController.dispose();
+    _horasController.dispose();
+    _diasController.dispose();
+    super.dispose();
+  }
 
   Future<void> _guardarConsumo() async {
     final String dispositivo = _dispositivoController.text.trim();
