@@ -366,6 +366,49 @@ class CalculadoraConsumo {
   }
 }
 
+String mensajeErrorGoogleAmigable(Object error, {bool esVinculacion = false}) {
+  if (error is FirebaseAuthException) {
+    switch (error.code) {
+      case 'credential-already-in-use':
+      case 'account-exists-with-different-credential':
+      case 'email-already-in-use':
+        return 'Esta cuenta de Google ya está vinculada o en uso en otra cuenta.';
+      case 'network-request-failed':
+        return 'Sin conexión a internet. Revisa tu red e inténtalo de nuevo.';
+      case 'user-disabled':
+        return 'Esta cuenta ha sido deshabilitada.';
+      default:
+        return esVinculacion
+            ? 'No se pudo vincular la cuenta de Google. Inténtalo de nuevo.'
+            : 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.';
+    }
+  }
+
+  if (error is GoogleSignInException) {
+    final String detalle = (error.description ?? '').toLowerCase();
+    if (detalle.contains('already') ||
+        detalle.contains('in use') ||
+        detalle.contains('exists')) {
+      return 'Esta cuenta de Google ya está vinculada o en uso en otra cuenta.';
+    }
+    return esVinculacion
+        ? 'No se pudo completar la vinculación con Google.'
+        : 'No se pudo iniciar sesión con Google.';
+  }
+
+  final String texto = error.toString().toLowerCase();
+  if (texto.contains('credential-already-in-use') ||
+      texto.contains('account-exists-with-different-credential') ||
+      texto.contains('email-already-in-use') ||
+      texto.contains('already in use')) {
+    return 'Esta cuenta de Google ya está vinculada o en uso en otra cuenta.';
+  }
+
+  return esVinculacion
+      ? 'No se pudo vincular la cuenta de Google. Inténtalo de nuevo.'
+      : 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.';
+}
+
 Widget construirBannerAlertaLimite({
   required String mensaje,
   required bool esOscuro,
@@ -595,13 +638,11 @@ class _PantallaLoginState extends State<PantallaLogin> {
         return;
       }
       if (mounted) {
-        _mostrarSnackBar(
-          'Error al iniciar sesión con Google: ${e.description ?? e}',
-        );
+        _mostrarSnackBar(mensajeErrorGoogleAmigable(e, esVinculacion: false));
       }
     } catch (e) {
       if (mounted) {
-        _mostrarSnackBar('Error al iniciar sesión con Google: $e');
+        _mostrarSnackBar(mensajeErrorGoogleAmigable(e, esVinculacion: false));
       }
     } finally {
       if (mounted) setState(() => _cargandoGoogle = false);
@@ -830,7 +871,7 @@ class _PantallaRegistroState extends State<PantallaRegistro> {
       String mensaje = 'Error al registrar usuario';
       if (e.code == 'weak-password') mensaje = 'La contraseña es muy débil';
       if (e.code == 'email-already-in-use') {
-        mensaje = 'El correo ya está registrado';
+        mensaje = 'Esta cuenta de correo ya está en uso.';
       }
       _mostrarSnackBar(mensaje);
     } finally {
@@ -1097,13 +1138,14 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
                 data['apodo'].toString().trim().isNotEmpty) {
               apodoMostrar = data['apodo'];
             }
-            if (data['photoUrl'] != null &&
-                data['photoUrl'].toString().trim().isNotEmpty) {
-              fotoMostrar = data['photoUrl'].toString().trim();
+            if (data.containsKey('photoUrl')) {
+              final String rawUrl = data['photoUrl']?.toString().trim() ?? '';
+              fotoMostrar = rawUrl.isNotEmpty ? rawUrl : null;
             }
-            if (data['photoBase64'] != null &&
-                data['photoBase64'].toString().trim().isNotEmpty) {
-              fotoBase64 = data['photoBase64'].toString().trim();
+            if (data.containsKey('photoBase64')) {
+              final String rawB64 =
+                  data['photoBase64']?.toString().trim() ?? '';
+              fotoBase64 = rawB64.isNotEmpty ? rawB64 : null;
             }
             if (data['preferenciaRed'] != null &&
                 data['preferenciaRed'].toString().trim().isNotEmpty) {
@@ -1301,7 +1343,7 @@ class _PantallaPrincipalState extends State<PantallaPrincipal> {
 }
 
 // -----------------------------------------------------------------------------
-// PÁGINA ANIDADA: PERFIL DE USUARIO (Subida real desde galería)
+// PÁGINA ANIDADA: PERFIL DE USUARIO (Subida y eliminación real de foto)
 // -----------------------------------------------------------------------------
 class PaginaPerfil extends StatefulWidget {
   const PaginaPerfil({super.key});
@@ -1318,6 +1360,7 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
   String? _fotoBase64;
   bool _cargando = false;
   bool _seleccionandoFoto = false;
+  bool _quitandoFoto = false;
 
   @override
   void initState() {
@@ -1353,9 +1396,14 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
 
         if (base64Firestore != null && base64Firestore.trim().isNotEmpty) {
           _fotoBase64 = base64Firestore.trim();
+        } else if (data != null && data.containsKey('photoBase64')) {
+          _fotoBase64 = null;
         }
+
         if (fotoFirestore != null && fotoFirestore.trim().isNotEmpty) {
           _fotoPerfilUrl = fotoFirestore.trim();
+        } else if (data != null && data.containsKey('photoUrl')) {
+          _fotoPerfilUrl = null;
         } else if (user?.photoURL != null &&
             user!.photoURL!.trim().isNotEmpty) {
           _fotoPerfilUrl = user!.photoURL!.trim();
@@ -1412,11 +1460,49 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo abrir la galería: $e')),
+          const SnackBar(
+            content: Text('No se pudo abrir la galería. Inténtalo de nuevo.'),
+          ),
         );
       }
     } finally {
       if (mounted) setState(() => _seleccionandoFoto = false);
+    }
+  }
+
+  Future<void> _quitarFotoPerfil() async {
+    if (user == null) return;
+    setState(() => _quitandoFoto = true);
+    try {
+      await FirebaseFirestore.instance
+          .collection('usuarios')
+          .doc(user!.uid)
+          .set({
+            'photoUrl': FieldValue.delete(),
+            'photoBase64': FieldValue.delete(),
+          }, SetOptions(merge: true));
+
+      try {
+        await FirebaseAuth.instance.currentUser?.updatePhotoURL(null);
+      } catch (_) {}
+
+      if (mounted) {
+        setState(() {
+          _fotoPerfilUrl = null;
+          _fotoBase64 = null;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Foto de perfil quitada.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo quitar la foto de perfil.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _quitandoFoto = false);
     }
   }
 
@@ -1427,10 +1513,13 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
       String nuevoApodo = _apodoController.text.trim();
       final Map<String, dynamic> payload = {
         'apodo': nuevoApodo,
-        if (_fotoPerfilUrl != null && _fotoPerfilUrl!.trim().isNotEmpty)
-          'photoUrl': _fotoPerfilUrl!.trim(),
-        if (_fotoBase64 != null && _fotoBase64!.trim().isNotEmpty)
-          'photoBase64': _fotoBase64!.trim(),
+        'photoUrl':
+            (_fotoPerfilUrl != null && _fotoPerfilUrl!.trim().isNotEmpty)
+            ? _fotoPerfilUrl!.trim()
+            : FieldValue.delete(),
+        'photoBase64': (_fotoBase64 != null && _fotoBase64!.trim().isNotEmpty)
+            ? _fotoBase64!.trim()
+            : FieldValue.delete(),
       };
 
       await FirebaseFirestore.instance
@@ -1445,8 +1534,9 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error al actualizar: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Error al actualizar el perfil.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _cargando = false);
@@ -1455,6 +1545,11 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
 
   @override
   Widget build(BuildContext context) {
+    final bool ocupandoFoto = _seleccionandoFoto || _quitandoFoto;
+    final bool tieneFoto =
+        (_fotoBase64 != null && _fotoBase64!.trim().isNotEmpty) ||
+        (_fotoPerfilUrl != null && _fotoPerfilUrl!.trim().isNotEmpty);
+
     return Scaffold(
       appBar: AppBar(title: const Text('Perfil de Usuario')),
       body: SingleChildScrollView(
@@ -1469,7 +1564,7 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
             ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
-              onPressed: _seleccionandoFoto ? null : _seleccionarFotoGaleria,
+              onPressed: ocupandoFoto ? null : _seleccionarFotoGaleria,
               icon: _seleccionandoFoto
                   ? const SizedBox(
                       width: 18,
@@ -1484,6 +1579,29 @@ class _PaginaPerfilState extends State<PaginaPerfil> {
                 _seleccionandoFoto
                     ? 'Abriendo galería...'
                     : 'Cambiar foto de perfil',
+              ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: (!ocupandoFoto && tieneFoto)
+                  ? _quitarFotoPerfil
+                  : null,
+              icon: _quitandoFoto
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.delete_outline),
+              label: Text(
+                _quitandoFoto ? 'Quitando foto...' : 'Quitar foto de perfil',
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.red,
+                side: const BorderSide(color: Colors.red),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -1629,9 +1747,9 @@ class _PaginaNotificacionesState extends State<PaginaNotificaciones> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error al guardar límites: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudieron guardar los límites.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _guardando = false);
@@ -1687,9 +1805,9 @@ class _PaginaNotificacionesState extends State<PaginaNotificaciones> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error al borrar límites: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudieron borrar los límites.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _borrando = false);
@@ -1831,7 +1949,7 @@ class _PaginaSeguridadState extends State<PaginaSeguridad> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Error: Reautentícate para cambiar contraseña'),
+            content: Text('Reautentícate para cambiar la contraseña.'),
           ),
         );
       }
@@ -1857,6 +1975,25 @@ class _PaginaSeguridadState extends State<PaginaSeguridad> {
       );
 
       final User? currentUser = FirebaseAuth.instance.currentUser;
+      final bool yaVinculado =
+          currentUser?.providerData.any(
+            (info) => info.providerId == GoogleAuthProvider.PROVIDER_ID,
+          ) ??
+          false;
+
+      if (yaVinculado) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Esta cuenta de Google ya está vinculada o en uso en tu perfil.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
+
       UserCredential userCredential;
 
       if (currentUser != null) {
@@ -1917,16 +2054,16 @@ class _PaginaSeguridadState extends State<PaginaSeguridad> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Error al conectar con Google: ${e.description ?? e}',
-            ),
+            content: Text(mensajeErrorGoogleAmigable(e, esVinculacion: true)),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al conectar con Google: $e')),
+          SnackBar(
+            content: Text(mensajeErrorGoogleAmigable(e, esVinculacion: true)),
+          ),
         );
       }
     } finally {
@@ -2060,9 +2197,9 @@ class _PaginaAjustesGeneralState extends State<PaginaAjustesGeneral> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error al guardar moneda: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo guardar la moneda.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _guardandoMoneda = false);
@@ -2138,9 +2275,9 @@ class _PaginaAjustesGeneralState extends State<PaginaAjustesGeneral> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error al limpiar resumen: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo limpiar el resumen.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _procesandoBorrado = false);
@@ -2177,7 +2314,7 @@ class _PaginaAjustesGeneralState extends State<PaginaAjustesGeneral> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al borrar historial: $e')),
+          const SnackBar(content: Text('No se pudo borrar el historial.')),
         );
       }
     } finally {
@@ -3821,7 +3958,9 @@ class _TabDispositivosState extends State<TabDispositivos> {
                         if (ctx.mounted) {
                           setDialogState(() => guardando = false);
                           ScaffoldMessenger.of(ctx).showSnackBar(
-                            SnackBar(content: Text('Error al actualizar: $e')),
+                            const SnackBar(
+                              content: Text('Error al actualizar el aparato.'),
+                            ),
                           );
                         }
                       }
