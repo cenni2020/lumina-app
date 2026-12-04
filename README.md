@@ -25,20 +25,7 @@ El proyecto integra Firebase para la autenticación y el almacenamiento de infor
 
 Facilitar el control del consumo de energía eléctrica mediante una herramienta intuitiva que permita identificar los dispositivos que más consumen, consultar el gasto estimado y establecer límites mensuales para fomentar un uso responsable de la energía.
 
-## Funcionalidades
-
-| Módulo | Descripción |
-| --- | --- |
-| **Inicio** | Resumen del mes actual con el consumo acumulado, costo estimado, cantidad de aparatos registrados y gráficas de barras. |
-| **Consumos** | Registro de aparatos indicando su nombre, potencia en watts, horas de uso diario y días de uso; cálculo automático de kWh y gasto. Incluye gráficas por consumo o costo y ordenamiento de registros. |
-| **Dispositivos** | Consulta, edición y eliminación de aparatos registrados, con filtros para el mes actual o todo el historial. |
-| **Autenticación** | Registro e inicio de sesión mediante correo y contraseña o cuenta de Google. |
-| **Perfil** | Personalización del apodo y de la fotografía de perfil desde la galería. |
-| **Alertas** | Configuración de límites mensuales de consumo y gasto. Se muestran avisos dentro de la aplicación cuando se supera un límite activo. |
-| **Seguridad y privacidad** | Cambio de contraseña, vinculación de cuenta de Google y opción de difuminar la interfaz al minimizar la aplicación. |
-| **Ajustes** | Selección de moneda, tema claro, oscuro o del sistema, preferencia de red (guardada como ajuste) y eliminación de los registros del mes actual o de todo el historial. |
-
-Lista de funciones
+## Lista de funciones
 Las siguientes funciones describen las acciones disponibles para el usuario dentro de LUMINA.
 
 Acceso y cuenta de usuario
