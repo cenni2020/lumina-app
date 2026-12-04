@@ -38,6 +38,42 @@ Facilitar el control del consumo de energía eléctrica mediante una herramienta
 | **Seguridad y privacidad** | Cambio de contraseña, vinculación de cuenta de Google y opción de difuminar la interfaz al minimizar la aplicación. |
 | **Ajustes** | Selección de moneda, tema claro, oscuro o del sistema, preferencia de red (guardada como ajuste) y eliminación de los registros del mes actual o de todo el historial. |
 
+Lista de funciones
+Las siguientes funciones describen las acciones disponibles para el usuario dentro de LUMINA.
+
+Acceso y cuenta de usuario
+- Crear una cuenta con nombre, correo electrónico y contraseña.
+- Iniciar sesión con correo electrónico y contraseña o con una cuenta de Google.
+- Cambiar la contraseña de la cuenta.
+- Vincular una cuenta de Google.
+- Personalizar el apodo y la fotografía del perfil.
+Registro y cálculo del consumo
+- Registrar aparatos eléctricos con su nombre, potencia en watts, horas de uso diario y días de uso al mes.
+- Calcular automáticamente el consumo estimado de cada aparato en kWh.
+- Estimar el costo económico de la energía consumida.
+- Guardar los registros de consumo en Cloud Firestore.
+Dashboard y visualización
+- Consultar el consumo acumulado y el gasto estimado del mes actual.
+- Visualizar la cantidad de aparatos registrados.
+- Consultar gráficas de barras por consumo eléctrico o costo estimado.
+- Ordenar los registros para facilitar la comparación entre aparatos.
+Administración de dispositivos
+- Visualizar el listado de aparatos registrados.
+- Editar los datos de un aparato.
+- Eliminar aparatos del listado.
+- Filtrar los dispositivos del mes actual o consultar todo el historial.
+Notificaciones y alertas
+- Activar o desactivar los avisos de consumo.
+- Establecer límites mensuales de consumo (kWh) y de gasto estimado.
+- Mostrar avisos dentro de la aplicación cuando se supera un límite activo.
+- Modificar o eliminar los límites establecidos.
+Configuración y privacidad
+- Seleccionar la moneda en la que se muestran los costos estimados.
+- Cambiar entre el tema claro, oscuro o del sistema.
+- Guardar la preferencia de red del usuario.
+- Activar la opción de difuminar la interfaz al minimizar la aplicación.
+- Borrar los registros del mes actual o todo el historial de consumos.
+
 ## Capturas de pantalla
 
 Capturas reales de LUMINA en Android, mostrando la autenticación, el resumen mensual, las gráficas y la gestión de dispositivos.
