@@ -25,7 +25,7 @@ El proyecto integra Firebase para la autenticación y el almacenamiento de infor
 
 Facilitar el control del consumo de energía eléctrica mediante una herramienta intuitiva que permita identificar los dispositivos que más consumen, consultar el gasto estimado y establecer límites mensuales para fomentar un uso responsable de la energía.
 
-## Lista de funciones
+## Funcionalidades
 Las siguientes funciones describen las acciones disponibles para el usuario dentro de LUMINA.
 
 Acceso y cuenta de usuario
